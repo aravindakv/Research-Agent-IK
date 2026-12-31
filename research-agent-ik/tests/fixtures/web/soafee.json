@@ -1,0 +1,13 @@
+{
+ "url": "https://www.soafee.io/about",
+ "title": "SOAFEE: Scalable Open Architecture for Embedded Edge",
+ "keywords": [
+  "soafee",
+  "container",
+  "sdv",
+  "architecture",
+  "standard",
+  "latest"
+ ],
+ "content": "SOAFEE is an industry-led initiative that brings cloud-native development to software-defined vehicles. It defines a reference architecture for running containerised, mixed-criticality workloads on automotive edge hardware, with real-time and functional safety considerations. The SOAFEE reference implementation, EWAOL, is based on Yocto and provides container orchestration for automotive workloads."
+}

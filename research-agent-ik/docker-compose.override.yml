@@ -1,0 +1,5 @@
+# The database volume of 28 Dec 2026 (research-agent-ik_pgdata) predates the current migrations, which Postgres
+# only runs on an empty volume. This uses a new one; the old volume is kept.
+volumes:
+  pgdata:
+    name: research-agent-ik_pgdata_v2

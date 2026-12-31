@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     def deadline(self) -> float:
         return self.run_deadline_s or (150.0 if self.llm_provider == "claude-plan" else 45.0)
 
+    def max_tokens(self) -> int:
+        return 80_000 if self.llm_provider == "claude-plan" else 40_000     # per question; Claude plans in more rounds
+
     def call_timeout(self) -> float:
         return self.llm_call_timeout_s or (90.0 if self.llm_provider == "claude-plan" else 20.0)
 

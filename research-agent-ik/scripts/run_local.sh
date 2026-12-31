@@ -6,6 +6,8 @@
 #                                                   each step has built so far
 #   scripts/run_local.sh stop                       stop everything this script started
 #
+# start skips services that are already running; to load changed code, run stop first.
+#
 # Names: retrieval tools websearch ingestion ingestion-worker obs-writer orchestrator orchestrator-stub gateway
 # Logs: .run/<name>.log
 set -euo pipefail
@@ -18,13 +20,31 @@ export ORCHESTRATOR_URL=http://localhost:8100 RETRIEVAL_URL=http://localhost:820
 PG=${PGHOSTPORT:-localhost:5432}/research
 ALL="retrieval tools websearch ingestion ingestion-worker obs-writer orchestrator gateway"
 
+running_pid() {  # dir pattern -> pid of this project's process, found even if .run/<name>.pid is out of date
+  local p cwd want
+  want=$(cd "$ROOT/services/$1" && pwd -P)
+  for p in $(pgrep -f -- "$2" || true); do
+    cwd=$(readlink "/proc/$p/cwd" 2>/dev/null || lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' || true)
+    if [ "$cwd" = "$want" ]; then echo "$p"; return; fi
+  done
+}
+skip_running() {  # name dir pattern: true if already running (and saves its pid, so stop finds it)
+  local pid; pid=$(running_pid "$2" "$3")
+  [ -n "$pid" ] || return 1
+  echo "$pid" > "$RUN/$1.pid"; echo "$1 is already running (pid $pid), skipped"
+}
+port_in_use() { local rc=0; curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$1/" || rc=$?; [ "$rc" -ne 7 ]; }  # 7: refused
+
 svc() {  # name dir role port
   local name=$1 dir=$2 role=$3 port=$4
+  if skip_running "$name" "$dir" "uvicorn app.main:app .*--port $port"; then echo "$port" > "$RUN/$name.port"; return; fi
+  if port_in_use "$port"; then echo "cannot start $name: port $port is used by another process" >&2; exit 1; fi
   ( cd "$ROOT/services/$dir"; DATABASE_URL="postgresql://$role:$role@$PG" SERVICE_NAME=$name \
       nohup python3 -m uvicorn app.main:app --host 127.0.0.1 --port "$port" > "$RUN/$name.log" 2>&1 & echo $! > "$RUN/$name.pid" )
   echo "$port" > "$RUN/$name.port"
 }
 worker() { # name dir role module
+  if skip_running "$1" "$2" "python3? -m $4( |\$)"; then return; fi
   ( cd "$ROOT/services/$2"; DATABASE_URL="postgresql://$3:$3@$PG" SERVICE_NAME=$1 \
       nohup python3 -m "$4" > "$RUN/$1.log" 2>&1 & echo $! > "$RUN/$1.pid" )
 }
@@ -53,7 +73,7 @@ case "${1:-start}" in
       for i in $(seq 1 60); do curl -sf "http://127.0.0.1:$p/healthz" >/dev/null && break; sleep 0.5; done
       curl -sf "http://127.0.0.1:$p/healthz" >/dev/null || { echo "$(basename "$f" .port) did not start; see $RUN/$(basename "$f" .port).log" >&2; exit 1; }
     done
-    echo "started: $names (logs in $RUN)" ;;
+    echo "running: $names (logs in $RUN)" ;;
   stop)
     for f in "$RUN"/*.pid; do [ -f "$f" ] && kill "$(cat "$f")" 2>/dev/null || true; done
     for f in "$RUN"/*.pid; do  # wait for graceful shutdown so ports are free for the next start

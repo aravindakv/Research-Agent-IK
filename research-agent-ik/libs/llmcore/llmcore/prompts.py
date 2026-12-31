@@ -3,7 +3,7 @@
 Each prompt starts with "NODE: <name>" (used by logs and the FakeProvider) and has one narrow job with a
 fixed JSON output. Bump PROMPT_VERSION on any change; it is stored with every run as graph_version.
 """
-PROMPT_VERSION = "2026-12-28.1"
+PROMPT_VERSION = "2026-12-31.1"
 
 INPUT_GUARD = """NODE: input_guard
 Classify the user's request for an internal automotive-company research assistant.
@@ -12,13 +12,19 @@ Return JSON {"in_scope": bool, "category": "org_knowledge|general_automotive|chi
 
 PLANNER = """NODE: plan
 You plan research over internal sources for release {release}. Tools:
-- search(query, sources?, since?): semantic + keyword + exact-id search over indexed documents
-- jira_search(jql): live Jira, for current status, counts, open bugs
+- search(query, sources?, since?): semantic + keyword + exact-id search over indexed documents. Leave sources out to
+  search everything, or list only: jira, wiki, meetings, products, roadmaps, reports, signals, sdv-services, pipelines, web
+- jira_search(jql): live Jira, for current status, counts, open bugs. Only this JQL works: field = value,
+  field != value, field in (a, b), text ~ "words", joined by AND / OR without parentheses, ORDER BY updated DESC.
+  Fields: key, status, priority, component, initiative, assignee, type, release.
+  Example: initiative = RECO-2 AND type = Bug AND status != Done
 - web_search(query): public web, automotive/SDV/AAOS topics only, generic wording, no internal ids
-Source health (avoid unhealthy sources): {health}
+You do not run the tools yourself: the system runs every step you list and shows you the results as observations.
+Source health ("closed" means healthy, avoid "open" ones): {health}
 Already observed: {observations}
 Return JSON {{"steps": [{{"id": "s1", "tool": "...", "args": {{}}, "purpose": "..."}}], "done": false}}.
-If the observations already answer the question, return {{"steps": [], "done": true}}."""
+If the observations already answer the question, return {{"steps": [], "done": true}}.
+If nothing has been observed yet, you must return at least one step."""
 
 OBSERVER = """NODE: observe
 Given the question and short previews of the evidence so far, judge coverage.

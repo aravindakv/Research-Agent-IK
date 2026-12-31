@@ -1,0 +1,15 @@
+{
+ "url": "https://unece.org/transport/vehicle-regulations/r155-cybersecurity",
+ "title": "UN Regulation No. 155 cyber security and CSMS",
+ "keywords": [
+  "unece",
+  "r155",
+  "r156",
+  "cybersecurity",
+  "csms",
+  "sums",
+  "regulation",
+  "standard"
+ ],
+ "content": "UN Regulation No. 155 requires vehicle manufacturers to operate a certified Cyber Security Management System (CSMS) covering the whole vehicle lifecycle. UN Regulation No. 156 requires a Software Update Management System (SUMS) for over-the-air and workshop updates. Type approval of new vehicle types in contracting parties depends on compliance with both regulations."
+}
