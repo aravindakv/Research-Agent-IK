@@ -1,0 +1,4 @@
+uvicorn[standard]>=0.30
+langgraph>=1.0,<2
+langgraph-checkpoint-postgres>=3.0
+psycopg[binary,pool]>=3.2
