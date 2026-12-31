@@ -26,7 +26,8 @@ class Harness:
                  limits: Limits | None = None):
         self.ctx, self.redis, self.provider, self.tracer, self.tools = ctx, redis, provider, tracer, tools
         self.user = User(ctx.tnt_id, ctx.user_id, ctx.release_id, tuple(ctx.roles), ctx.clearance, tuple(ctx.programs))
-        self.budget = Budget(ctx.tnt_id, RedisStore(redis), limits or Limits(deadline_s=settings.deadline()))
+        self.budget = Budget(ctx.tnt_id, RedisStore(redis), limits or Limits(
+            max_tokens=settings.max_tokens(), deadline_s=settings.deadline()))
         self.llm = LLM(provider, self.budget, on_call=self._on_llm_call, **llm_options())
         self.t0 = time.time()
         self.step = 0

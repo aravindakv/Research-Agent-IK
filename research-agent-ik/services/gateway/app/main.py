@@ -33,7 +33,8 @@ DOWN = "The research service is temporarily unavailable. Please try again in a m
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    app.state.redis = aioredis.from_url(settings.redis_url, decode_responses=True,
+                                       socket_timeout=None)   # waits for Claude take longer than the 5 s default of redis-py 8
     app.state.rl = RateLimiter(app.state.redis)
     app.state.http = httpx.AsyncClient(base_url=settings.orchestrator_url)
     await init_pool(settings.database_url)

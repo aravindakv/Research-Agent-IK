@@ -40,7 +40,8 @@ MAX_BYTES, MAX_RESULTS = 200_000, 5
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.redis = aioredis.from_url(settings.redis_url, decode_responses=True)
+    app.state.redis = aioredis.from_url(settings.redis_url, decode_responses=True,
+                                       socket_timeout=None)   # waits for Claude take longer than the 5 s default of redis-py 8
     app.state.provider = get_provider(app.state.redis)
     app.state.web = get_web_provider()
     app.state.tracer = Tracer(app.state.redis, "websearch")
