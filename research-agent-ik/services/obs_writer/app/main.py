@@ -13,7 +13,6 @@ import socket
 
 import asyncpg
 import redis.asyncio as aioredis
-
 from common.settings import settings
 
 STREAM, GROUP = "obs:events", "obs-writer"
