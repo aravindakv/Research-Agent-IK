@@ -1,0 +1,107 @@
+# research-agent-ik — full local stack.  docker compose up -d --build
+# With LLM_PROVIDER=claude-plan, also run scripts/claude.sh on the host (not in Docker): it answers the
+# services' questions with Claude Code signed in with your Claude subscription. See docs/...-14-claude-subscription.md.
+# Each service connects to Postgres as its own least-privilege role (db/migrations/005_roles_rls.sql).
+x-py: &py
+  env_file: [.env]
+  restart: unless-stopped
+  volumes: ["models:/models"]          # local embedding model (EMBED_PROVIDER=fastembed), downloaded once
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+x-env: &env
+  REDIS_URL: redis://redis:6379/0
+  CORPUS_ROOT: /data/research-data
+  WEB_FIXTURES: /app/tests/fixtures/web
+  ORCHESTRATOR_URL: ${ORCHESTRATOR_URL:-http://orchestrator:8100}
+  RETRIEVAL_URL: http://retrieval:8200
+  TOOLS_URL: http://tools:8300
+  INGESTION_URL: http://ingestion:8400
+  WEBSEARCH_URL: http://websearch:8500
+  FASTEMBED_CACHE_PATH: /models
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_USER: ra, POSTGRES_PASSWORD: ra, POSTGRES_DB: research}
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U ra -d research"], interval: 3s, retries: 30}
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 30}
+
+  gateway:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: gateway}}
+    environment: {<<: *env, PORT: 8000, SERVICE_NAME: gateway, DATABASE_URL: "postgresql://ra_gateway:ra_gateway@postgres:5432/research"}
+    ports: ["8000:8000"]
+
+  orchestrator:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: orchestrator}}
+    environment: {<<: *env, PORT: 8100, SERVICE_NAME: orchestrator, DATABASE_URL: "postgresql://ra_orchestrator:ra_orchestrator@postgres:5432/research"}
+    ports: ["8100:8100"]
+
+  orchestrator-stub:
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: orchestrator_stub}}
+    environment: {PORT: 8100}
+    profiles: ["stub"]            # Stage 5 only: ORCHESTRATOR_URL=http://orchestrator-stub:8100 docker compose --profile stub up postgres redis gateway orchestrator-stub
+
+  retrieval:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: retrieval}}
+    environment: {<<: *env, PORT: 8200, SERVICE_NAME: retrieval, DATABASE_URL: "postgresql://ra_retrieval:ra_retrieval@postgres:5432/research"}
+    ports: ["8200:8200"]
+    deploy: {replicas: 1}
+
+  tools:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: tools}}
+    environment: {<<: *env, PORT: 8300, SERVICE_NAME: tools, DATABASE_URL: "postgresql://ra_retrieval:ra_retrieval@postgres:5432/research"}
+    ports: ["8300:8300"]
+    volumes: ["${CORPUS_HOST_DIR:-~/research-data}:/data/research-data:ro", "models:/models"]
+
+  websearch:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: websearch}}
+    environment: {<<: *env, PORT: 8500, SERVICE_NAME: websearch, DATABASE_URL: "postgresql://ra_websearch:ra_websearch@postgres:5432/research"}
+    ports: ["8500:8500"]
+
+  ingestion:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: ingestion}}
+    environment: {<<: *env, PORT: 8400, SERVICE_NAME: ingestion, DATABASE_URL: "postgresql://ra_ingestion:ra_ingestion@postgres:5432/research"}
+    ports: ["8400:8400"]
+    volumes: ["${CORPUS_HOST_DIR:-~/research-data}:/data/research-data:ro", "models:/models"]
+
+  ingestion-worker:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: ingestion}}
+    command: ["python", "-m", "app.worker", "--watch"]
+    environment: {<<: *env, SERVICE_NAME: ingestion-worker, DATABASE_URL: "postgresql://ra_ingestion:ra_ingestion@postgres:5432/research"}
+    volumes: ["${CORPUS_HOST_DIR:-~/research-data}:/data/research-data:ro", "models:/models"]
+    deploy: {replicas: 2}
+
+  obs-writer:
+    <<: *py
+    build: {context: ., dockerfile: docker/service.Dockerfile, args: {SERVICE: obs_writer}}
+    command: ["python", "-m", "app.main"]
+    environment: {<<: *env, SERVICE_NAME: obs-writer, DATABASE_URL: "postgresql://ra_obs_writer:ra_obs_writer@postgres:5432/research"}
+
+  frontend:
+    build: {context: ., dockerfile: docker/frontend.Dockerfile}
+    environment: {GATEWAY_URL: http://gateway:8000}
+    ports: ["8501:8501"]
+    depends_on: [gateway]
+
+volumes:
+  pgdata:
+  redisdata:
+  models:
