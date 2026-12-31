@@ -1,0 +1,13 @@
+{
+ "url": "https://covesa.global/project/vehicle-signal-specification",
+ "title": "COVESA Vehicle Signal Specification overview",
+ "keywords": [
+  "covesa",
+  "vss",
+  "signal",
+  "specification",
+  "standard",
+  "vehicle"
+ ],
+ "content": "The Vehicle Signal Specification (VSS) is an initiative by COVESA to define a syntax and a catalog for vehicle signals. Signals are organised in a tree such as Vehicle.Speed or Vehicle.Cabin.Seat. VSS defines branches, sensors, actuators and attributes, each with a datatype and unit. Tools convert the specification to formats such as JSON, CSV, Franca IDL and protobuf. VSS is used with the Eclipse Kuksa databroker and with the W3C VISS protocol for vehicle data access."
+}
